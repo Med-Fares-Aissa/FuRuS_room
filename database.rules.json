@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "allowedUsers": {
+      ".read": false,
+      ".write": false
+    },
+    "room": {
+      ".read": "auth != null && root.child('allowedUsers').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('allowedUsers').child(auth.uid).val() === true",
+      "control": {
+        "light":   { "on": { ".validate": "newData.isBoolean()" } },
+        "builtin": { "on": { ".validate": "newData.isBoolean()" } },
+        "fixed": {
+          "on":         { ".validate": "newData.isBoolean()" },
+          "brightness": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" }
+        },
+        "rgb": {
+          "on":         { ".validate": "newData.isBoolean()" },
+          "r":          { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 255" },
+          "g":          { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 255" },
+          "b":          { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 255" },
+          "brightness": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+          "speed":      { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100" },
+          "mode":       { ".validate": "newData.isString() && newData.val().matches(/^(static|breathe|smooth|flash|strobe|candle|police)$/)" }
+        },
+        "scene": { ".validate": "newData.isString() && newData.val().length < 20" }
+      }
+    }
+  }
+}

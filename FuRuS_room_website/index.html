@@ -1,6 +1,289 @@
 <!DOCTYPE html>
-<html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d17" />
+  <meta name="description" content="FuRuS Room — smart room lighting control" />
+  <title>FuRuS Room</title>
+
+  <!-- Apply the saved theme before first paint (no flash) -->
+  <script>
+    (function () {
+      var t = localStorage.getItem("furus-theme");
+      if (!t) t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a855f7'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M22 18h22v7H30v6h12v7H30v10h-8z' fill='white'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+
 <body>
-    <iframe src="http://192.168.1.13" width="800" height="600"></iframe>
+  <!-- Animated aurora background -->
+  <div class="aurora" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <span class="blob b3"></span>
+    <div class="grain"></div>
+  </div>
+
+  <!-- SVG icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+    <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M8 2h8l4 10H4L8 2Z"/><path d="M12 12v6"/><path d="M8 22v-2c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v2H8Z"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><path d="M12 20h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></symbol>
+    <symbol id="i-pipette" viewBox="0 0 24 24"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  </svg>
+
+  <!-- ═══════════════ Splash ═══════════════ -->
+  <div id="splash" class="splash">
+    <div class="logo-mark big"><span>F</span></div>
+    <div class="loader"></div>
+  </div>
+
+  <!-- ═══════════════ Login ═══════════════ -->
+  <main id="login" class="login hidden">
+    <form id="loginForm" class="glass login-card" autocomplete="on">
+      <div class="logo-mark big"><span>F</span></div>
+      <h1>FuRuS <span class="grad-text">Room</span></h1>
+      <p class="muted">Sign in to control your lights</p>
+
+      <label class="field">
+        <svg class="ico"><use href="#i-mail"/></svg>
+        <input id="email" type="email" placeholder="Email" autocomplete="username" required />
+      </label>
+      <label class="field">
+        <svg class="ico"><use href="#i-lock"/></svg>
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password" required />
+      </label>
+
+      <p id="loginError" class="error" role="alert"></p>
+      <button class="btn primary block" type="submit" id="loginBtn">
+        <span>Sign in</span>
+      </button>
+      <button class="icon-btn theme-toggle floating" type="button" aria-label="Toggle theme">
+        <svg class="ico sun"><use href="#i-sun"/></svg>
+        <svg class="ico moon"><use href="#i-moon"/></svg>
+      </button>
+    </form>
+  </main>
+
+  <!-- ═══════════════ App ═══════════════ -->
+  <div id="app" class="app hidden">
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="logo-mark"><span>F</span></div>
+        <div>
+          <strong>FuRuS <span class="grad-text">Room</span></strong>
+          <small class="muted" id="clock">--:--</small>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div id="devicePill" class="pill offline" title="ESP8266 status">
+          <span class="dot"></span>
+          <span id="deviceText">Connecting…</span>
+        </div>
+        <button class="icon-btn theme-toggle" type="button" aria-label="Toggle theme">
+          <svg class="ico sun"><use href="#i-sun"/></svg>
+          <svg class="ico moon"><use href="#i-moon"/></svg>
+        </button>
+        <button class="icon-btn" id="logoutBtn" type="button" aria-label="Sign out">
+          <svg class="ico"><use href="#i-logout"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="hero reveal">
+      <div>
+        <p class="eyebrow" id="greeting">Welcome back</p>
+        <h2 class="hero-title"><span id="onCount">0</span> of 4 lights on</h2>
+      </div>
+      <div class="hero-actions">
+        <button class="btn ghost" data-all="on"><svg class="ico"><use href="#i-sparkle"/></svg>All on</button>
+        <button class="btn ghost" data-all="off"><svg class="ico"><use href="#i-power"/></svg>All off</button>
+      </div>
+    </section>
+
+    <section class="scenes reveal" aria-label="Scenes">
+      <button class="scene" data-scene="relax"><span class="emoji">🌅</span>Relax</button>
+      <button class="scene" data-scene="movie"><span class="emoji">🎬</span>Movie</button>
+      <button class="scene" data-scene="party"><span class="emoji">🎉</span>Party</button>
+      <button class="scene" data-scene="focus"><span class="emoji">💡</span>Focus</button>
+      <button class="scene" data-scene="romance"><span class="emoji">💗</span>Romance</button>
+      <button class="scene" data-scene="ocean"><span class="emoji">🌊</span>Ocean</button>
+      <button class="scene" data-scene="night"><span class="emoji">🌙</span>Night</button>
+    </section>
+
+    <main class="grid">
+      <!-- RGB strip -->
+      <article class="card glass rgb-card reveal" id="card-rgb">
+        <header class="card-head">
+          <div class="card-title">
+            <span class="card-icon"><svg class="ico"><use href="#i-palette"/></svg></span>
+            <div>
+              <h3>RGB Strip</h3>
+              <span class="sync" data-sync="rgb"></span>
+            </div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="rgbOn" />
+            <span class="track"><span class="thumb"></span></span>
+          </label>
+        </header>
+
+        <div class="rgb-body">
+          <div class="orb-wrap">
+            <div class="orb" id="orb">
+              <div class="orb-core"></div>
+              <div class="orb-ring"></div>
+            </div>
+            <div class="orb-info">
+              <span class="hex" id="hexLabel">#FF3CB4</span>
+              <span class="muted" id="modeLabel">Static</span>
+            </div>
+          </div>
+
+          <div class="rgb-controls">
+            <div class="control">
+              <div class="control-head"><span>Color</span>
+                <label class="picker-btn" title="Custom color">
+                  <svg class="ico"><use href="#i-pipette"/></svg>
+                  <input type="color" id="colorInput" value="#ff3cb4" />
+                </label>
+              </div>
+              <div class="swatches" id="swatches"></div>
+              <input type="range" id="hue" class="slider hue" min="0" max="360" value="320" aria-label="Hue" />
+            </div>
+
+            <div class="control">
+              <div class="control-head"><span>Brightness</span><output id="rgbBriOut">80%</output></div>
+              <input type="range" id="rgbBri" class="slider" min="1" max="100" value="80" aria-label="RGB brightness" />
+            </div>
+
+            <div class="control">
+              <div class="control-head"><span>Effect</span></div>
+              <div class="modes" id="modes">
+                <button data-mode="static"><i class="m-ico m-static"></i>Static</button>
+                <button data-mode="breathe"><i class="m-ico m-breathe"></i>Breathe</button>
+                <button data-mode="smooth"><i class="m-ico m-smooth"></i>Smooth</button>
+                <button data-mode="flash"><i class="m-ico m-flash"></i>Flash</button>
+                <button data-mode="strobe"><i class="m-ico m-strobe"></i>Strobe</button>
+                <button data-mode="candle"><i class="m-ico m-candle"></i>Candle</button>
+                <button data-mode="police"><i class="m-ico m-police"></i>Police</button>
+              </div>
+            </div>
+
+            <div class="control" id="speedControl">
+              <div class="control-head"><span><svg class="ico sm"><use href="#i-gauge"/></svg> Speed</span><output id="speedOut">50%</output></div>
+              <input type="range" id="speed" class="slider" min="1" max="100" value="50" aria-label="Effect speed" />
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Room light (relay) -->
+      <article class="card glass device-card reveal" id="card-light">
+        <header class="card-head">
+          <div class="card-title">
+            <span class="card-icon"><svg class="ico"><use href="#i-bulb"/></svg></span>
+            <div>
+              <h3>Room Light</h3>
+              <span class="sync" data-sync="light"></span>
+            </div>
+          </div>
+        </header>
+        <button class="power-btn" id="lightBtn" aria-pressed="false" aria-label="Toggle room light">
+          <span class="halo"></span>
+          <svg class="ico"><use href="#i-power"/></svg>
+        </button>
+        <p class="state-text" id="lightText">Off</p>
+      </article>
+
+      <!-- Fixed LED (PWM) -->
+      <article class="card glass device-card reveal" id="card-fixed">
+        <header class="card-head">
+          <div class="card-title">
+            <span class="card-icon"><svg class="ico"><use href="#i-lamp"/></svg></span>
+            <div>
+              <h3>Fixed LED</h3>
+              <span class="sync" data-sync="fixed"></span>
+            </div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="fixedOn" />
+            <span class="track"><span class="thumb"></span></span>
+          </label>
+        </header>
+        <div class="fixed-visual">
+          <div class="beam" id="beam"></div>
+          <p class="big-num"><span id="fixedBriBig">80</span><small>%</small></p>
+        </div>
+        <div class="control">
+          <div class="control-head"><span>Brightness</span><output id="fixedBriOut">80%</output></div>
+          <input type="range" id="fixedBri" class="slider warm" min="1" max="100" value="80" aria-label="Fixed LED brightness" />
+        </div>
+      </article>
+
+      <!-- Built-in LED -->
+      <article class="card glass device-card reveal" id="card-builtin">
+        <header class="card-head">
+          <div class="card-title">
+            <span class="card-icon"><svg class="ico"><use href="#i-chip"/></svg></span>
+            <div>
+              <h3>ESP8266 LED</h3>
+              <span class="sync" data-sync="builtin"></span>
+            </div>
+          </div>
+        </header>
+        <div class="chip-led" id="chipLed"><span></span></div>
+        <div class="segmented" role="group" aria-label="Built-in LED">
+          <span class="seg-glider"></span>
+          <button data-builtin="on">ON</button>
+          <button data-builtin="off">OFF</button>
+        </div>
+      </article>
+
+      <!-- Device info -->
+      <article class="card glass info-card reveal">
+        <header class="card-head">
+          <div class="card-title">
+            <span class="card-icon"><svg class="ico"><use href="#i-wifi"/></svg></span>
+            <h3>Device</h3>
+          </div>
+        </header>
+        <dl class="info">
+          <div><dt>Status</dt><dd id="infoStatus">—</dd></div>
+          <div><dt>Signal</dt><dd id="infoRssi">—</dd></div>
+          <div><dt>IP address</dt><dd id="infoIp">—</dd></div>
+          <div><dt>Uptime</dt><dd id="infoUptime">—</dd></div>
+          <div><dt>Last seen</dt><dd id="infoSeen">—</dd></div>
+          <div><dt>Firmware</dt><dd id="infoFw">—</dd></div>
+        </dl>
+      </article>
+    </main>
+
+    <footer class="footer muted">FuRuS Room · real-time via Firebase</footer>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
