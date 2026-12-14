@@ -1,0 +1,23 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "lighrus": {
+      "nodes": {
+        "$token": {
+          ".read": "auth != null && data.child('owner').val() === auth.uid",
+          ".write": "auth != null && $token.length >= 20 && (!data.exists() || data.child('owner').val() === auth.uid) && (!newData.exists() || newData.child('owner').val() === auth.uid)",
+          "owner": { ".validate": "newData.isString()" },
+          "cfg": {
+            ".read": "$token.length >= 20"
+          },
+          "status": {
+            ".write": "$token.length >= 20 && data.parent().child('owner').exists()",
+            ".validate": "newData.hasChild('seen')"
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

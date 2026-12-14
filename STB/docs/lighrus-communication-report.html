@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lighrus — How your lights talk (communication report)</title>
+<meta name="description" content="A simple guide to how the Lighrus web app, Firebase and the ESP8266 room nodes talk to each other." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0d0b12; --bg2: #15121c; --card: rgba(255,255,255,.04); --line: rgba(255,255,255,.09); --line2: rgba(255,255,255,.16);
+    --text: #f4f1ec; --text2: #b3acbb; --text3: #7a7383;
+    --a1: #f5b971; --a2: #e879a6; --a3: #8b7cf6; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --fire: #ff8a00; --blue: #60a5fa;
+    --grad: linear-gradient(120deg, var(--a1), var(--a2) 50%, var(--a3));
+    --serif: 'Fraunces', Georgia, serif; --sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f2ec; --bg2: #fffdf9; --card: rgba(255,255,255,.7); --line: rgba(70,45,30,.1); --line2: rgba(70,45,30,.18);
+      --text: #231c26; --text2: #5f5664; --text3: #9a909d; color-scheme: light; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.65; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none; opacity: .22;
+    background: radial-gradient(40% 35% at 15% 10%, var(--a2), transparent 70%), radial-gradient(35% 30% at 85% 20%, var(--a3), transparent 70%), radial-gradient(40% 35% at 60% 95%, var(--a1), transparent 70%);
+    filter: blur(40px); animation: amb 24s ease-in-out infinite alternate; }
+  @keyframes amb { to { transform: translate(3%, 2%) scale(1.06); } }
+  a { color: inherit; }
+  .wrap { width: min(1080px, 100% - 40px); margin: 0 auto; }
+  header.top { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); background: color-mix(in srgb, var(--bg) 78%, transparent); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 22px; text-decoration: none; }
+  .brand i { width: 30px; height: 30px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 24px -2px var(--a2); display: grid; place-items: center; }
+  .brand i::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #fff; }
+  nav.toc { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  nav.toc a { white-space: nowrap; padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--text2); text-decoration: none; transition: .25s; }
+  nav.toc a:hover { background: var(--card); color: var(--text); }
+  @media (max-width: 820px) { nav.toc { display: none; } }
+
+  .hero { padding: 70px 0 30px; text-align: center; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line2); font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text2); }
+  .eyebrow b { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: ping 2s infinite; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 70%, transparent); } 80%, 100% { box-shadow: 0 0 0 10px transparent; } }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(38px, 6.4vw, 74px); line-height: 1.02; letter-spacing: -.035em; margin: 22px auto 16px; max-width: 900px; }
+  h1 em { font-style: italic; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: clamp(16px, 2vw, 19px); color: var(--text2); max-width: 680px; margin: 0 auto; }
+
+  section { padding: 54px 0 10px; }
+  .sec-label { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--a2); display: flex; align-items: center; gap: 10px; }
+  .sec-label::before { content: ''; width: 26px; height: 2px; border-radius: 2px; background: var(--grad); }
+  h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.025em; line-height: 1.1; margin: 10px 0 12px; }
+  h3 { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: -.01em; margin-bottom: 6px; }
+  p.sub { color: var(--text2); max-width: 720px; margin-bottom: 26px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 26px; }
+  .diagram { padding: clamp(14px, 3vw, 30px); overflow: hidden; position: relative; }
+  .diagram svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .scroll-x svg { min-width: 680px; }
+  .hint { display: none; font-size: 12px; color: var(--text3); text-align: center; margin-top: 8px; }
+  @media (max-width: 720px) { .hint { display: block; } }
+
+  /* SVG shared */
+  svg text { font-family: var(--sans); fill: var(--text); }
+  svg .lbl { font-size: 14px; font-weight: 700; }
+  svg .sm { font-size: 11.5px; fill: var(--text2); font-weight: 500; }
+  svg .box { fill: var(--bg2); stroke: var(--line2); stroke-width: 1.5; }
+  svg .wire { fill: none; stroke: var(--line2); stroke-width: 2; stroke-dasharray: 5 7; animation: dash 1.2s linear infinite; }
+  svg .wire.back { stroke: color-mix(in srgb, var(--ok) 55%, transparent); animation-direction: reverse; }
+  @keyframes dash { to { stroke-dashoffset: -24; } }
+  .glow-bulb { animation: bulb 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes bulb { 0%, 38% { fill: var(--line2); filter: none; } 48%, 88% { fill: #ffd27a; filter: drop-shadow(0 0 8px #ffcf6a) drop-shadow(0 0 18px #ffb340); } 100% { fill: var(--line2); } }
+  .chip-pulse { animation: chipP 4s ease-in-out infinite; }
+  @keyframes chipP { 0%, 30%, 60%, 100% { stroke: var(--line2); } 36%, 50% { stroke: var(--a2); } }
+  .cloud-pulse { animation: cloudP 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes cloudP { 0%, 14%, 40%, 100% { transform: scale(1); } 22% { transform: scale(1.04); } }
+
+  /* steps */
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .grid2 > *, .grid3 > *, .grid4 > * { min-width: 0; }
+  @media (max-width: 900px) { .grid4 { grid-template-columns: repeat(2, 1fr); } .grid3 { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .grid4, .grid2 { grid-template-columns: 1fr; } }
+  .step { position: relative; overflow: hidden; transition: transform .4s cubic-bezier(.34,1.56,.64,1), border-color .3s; }
+  .step:hover { transform: translateY(-5px); border-color: var(--line2); }
+  .step .num { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-family: var(--serif); font-size: 20px; color: #fff; background: var(--grad); box-shadow: 0 10px 24px -10px var(--a2); margin-bottom: 14px; }
+  .step p { color: var(--text2); font-size: 14.5px; }
+  .emoji { font-size: 26px; line-height: 1; margin-bottom: 12px; display: block; }
+
+  /* key */
+  .keybox { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: center; }
+  @media (max-width: 820px) { .keybox { grid-template-columns: 1fr; } }
+  .token { font: 600 clamp(14px, 2.4vw, 20px)/1.4 ui-monospace, Consolas, monospace; letter-spacing: .08em; padding: 16px 18px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line2); word-break: break-all; position: relative; overflow: hidden; }
+  .token span { display: inline-block; animation: flick 3.2s infinite; animation-delay: calc(var(--i) * 90ms); }
+  @keyframes flick { 0%, 70%, 100% { color: var(--text); } 76% { color: var(--a2); text-shadow: 0 0 10px var(--a2); } }
+  .facts { display: grid; gap: 10px; margin-top: 16px; }
+  .fact { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; color: var(--text2); }
+  .fact b { color: var(--text); }
+  .dot { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: color-mix(in srgb, var(--a3) 20%, transparent); color: var(--a3); margin-top: 1px; }
+
+  /* code & tables */
+  pre { font: 12.5px/1.7 ui-monospace, Consolas, monospace; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; overflow-x: auto; color: var(--text2); }
+  pre .k { color: var(--a2); } pre .s { color: var(--a1); } pre .c { color: var(--text3); } pre .n { color: var(--blue); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); }
+  td code, p code, li code { font: 600 12.5px ui-monospace, Consolas, monospace; padding: 2px 7px; border-radius: 7px; background: var(--bg2); border: 1px solid var(--line); white-space: nowrap; }
+  .table-wrap { overflow-x: auto; }
+
+  /* badges */
+  .badges { display: grid; gap: 12px; }
+  .badge-row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line); }
+  .badge { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px 5px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--card); border: 1px solid var(--line2); min-width: 128px; }
+  .badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
+  .b-on { color: var(--ok); } .b-on i { background: var(--ok); animation: ping 2s infinite; }
+  .b-sync { color: var(--warn); } .b-sync i { background: var(--warn); animation: blink .7s infinite; }
+  .b-off { color: var(--bad); } .b-off i { background: var(--bad); }
+  @keyframes blink { 50% { opacity: .2; } }
+  .badge-row span:last-child { color: var(--text2); font-size: 14px; }
+
+  /* security */
+  .shield { display: flex; gap: 14px; align-items: flex-start; }
+  .shield .ic { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  .shield.warn .ic { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+  .shield p { color: var(--text2); font-size: 14.5px; }
+
+  /* faq */
+  details { border: 1px solid var(--line); background: var(--card); border-radius: 20px; padding: 4px 20px; transition: border-color .3s; }
+  details + details { margin-top: 10px; }
+  details[open] { border-color: var(--line2); }
+  summary { cursor: pointer; list-style: none; padding: 14px 0; font-weight: 700; display: flex; justify-content: space-between; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; font-size: 20px; line-height: 1; color: var(--a2); transition: transform .3s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { color: var(--text2); padding-bottom: 16px; font-size: 14.5px; }
+
+  footer { padding: 60px 0 50px; text-align: center; color: var(--text3); font-size: 13px; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+  @media print { header.top, body::before { display: none; } .reveal { opacity: 1; transform: none; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><i></i>Lighrus</a>
+  <nav class="toc">
+    <a href="#big-picture">Big picture</a><a href="#rooms">Rooms</a><a href="#key">Room key</a><a href="#tap">One tap</a>
+    <a href="#data">Data</a><a href="#status">Status</a><a href="#pins">Pins</a><a href="#setup">Setup</a><a href="#security">Security</a><a href="#faq">FAQ</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <span class="eyebrow"><b></b>Communication report · v1.0</span>
+    <h1>How your lights <em>talk</em> to each other</h1>
+    <p class="lead">A simple, picture-first guide to how the Lighrus website, Firebase and one small ESP8266 board in every room work together — in plain English.</p>
+  </div>
+
+  <!-- 1. BIG PICTURE -->
+  <section id="big-picture" class="reveal">
+    <div class="sec-label">The big picture</div>
+    <h2>Four players, one conversation</h2>
+    <p class="sub">You tap a light on your phone. The message goes up to <b>Firebase</b> (Google’s cloud database), and the right room’s <b>ESP8266</b> hears it almost instantly and switches its lights. Then it whispers back <i>“done!”</i>.</p>
+    <div class="card diagram"><div class="scroll-x">
+      <svg viewBox="0 0 960 330" role="img" aria-label="Phone sends to Firebase, Firebase pushes to three room boards, each board drives its lights and reports back">
+        <defs>
+          <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#f5b971"/><stop offset=".5" stop-color="#e879a6"/><stop offset="1" stop-color="#8b7cf6"/></linearGradient>
+          <linearGradient id="gf" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ffb000"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+          <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs>
+        <!-- wires -->
+        <path id="w1" class="wire" d="M150 165 C 230 165, 260 165, 330 165"/>
+        <path id="w2a" class="wire" d="M560 150 C 620 120, 620 70, 680 70"/>
+        <path id="w2b" class="wire" d="M560 165 L 680 165"/>
+        <path id="w2c" class="wire" d="M560 180 C 620 210, 620 260, 680 260"/>
+        <path class="wire" d="M770 70 L 850 70"/><path class="wire" d="M770 165 L 850 165"/><path class="wire" d="M770 260 L 850 260"/>
+        <path id="ack" class="wire back" d="M690 285 C 600 320, 520 300, 470 230"/>
+        <!-- phone -->
+        <g><rect class="box" x="60" y="85" width="92" height="160" rx="18"/><rect x="70" y="100" width="72" height="118" rx="10" fill="url(#g1)" opacity=".85"/>
+          <circle cx="106" cy="148" r="16" fill="#fff" opacity=".95"/><path d="M100 148h12M106 142v12" stroke="#e879a6" stroke-width="3" stroke-linecap="round"/>
+          <rect x="92" y="228" width="28" height="4" rx="2" fill="var(--text3)"/>
+          <text class="lbl" x="106" y="272" text-anchor="middle">Lighrus app</text><text class="sm" x="106" y="290" text-anchor="middle">phone or PC</text></g>
+        <!-- cloud -->
+        <g class="cloud-pulse"><path d="M360 205 h170 a40 40 0 0 0 0-80 a56 56 0 0 0-104-22 a44 44 0 0 0-66 38 a32 32 0 0 0 0 64z" fill="url(#gf)" opacity=".95"/></g>
+        <text x="445" y="168" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#fff">Firebase</text>
+        <text x="445" y="188" text-anchor="middle" style="font-size:11.5px;fill:#fff;opacity:.9">Firestore + Realtime DB</text>
+        <text class="sm" x="445" y="236" text-anchor="middle">the “post office” in the cloud</text>
+        <!-- chips -->
+        <g>
+          <rect class="box chip-pulse" x="680" y="45" width="90" height="50" rx="12"/><text class="lbl" x="725" y="68" text-anchor="middle" style="font-size:12.5px">ESP8266</text><text class="sm" x="725" y="84" text-anchor="middle">Living room</text>
+          <rect class="box chip-pulse" x="680" y="140" width="90" height="50" rx="12" style="animation-delay:.25s"/><text class="lbl" x="725" y="163" text-anchor="middle" style="font-size:12.5px">ESP8266</text><text class="sm" x="725" y="179" text-anchor="middle">Bedroom</text>
+          <rect class="box chip-pulse" x="680" y="235" width="90" height="50" rx="12" style="animation-delay:.5s"/><text class="lbl" x="725" y="258" text-anchor="middle" style="font-size:12.5px">ESP8266</text><text class="sm" x="725" y="274" text-anchor="middle">Kitchen</text>
+        </g>
+        <!-- bulbs -->
+        <g>
+          <circle class="glow-bulb" cx="872" cy="70" r="16"/><rect x="866" y="86" width="12" height="8" rx="2" fill="var(--text3)"/>
+          <circle class="glow-bulb" cx="872" cy="165" r="16" style="animation-delay:.25s"/><rect x="866" y="181" width="12" height="8" rx="2" fill="var(--text3)"/>
+          <circle class="glow-bulb" cx="872" cy="260" r="16" style="animation-delay:.5s"/><rect x="866" y="276" width="12" height="8" rx="2" fill="var(--text3)"/>
+          <text class="sm" x="905" y="74">lamp</text><text class="sm" x="905" y="169">LED strip</text><text class="sm" x="905" y="264">relay</text>
+        </g>
+        <!-- moving packets -->
+        <circle r="6" fill="#e879a6" filter="url(#soft)"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.22;1" calcMode="linear"><mpath href="#w1"/></animateMotion></circle>
+        <circle r="5" fill="#e879a6"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.22;1" calcMode="linear"><mpath href="#w1"/></animateMotion></circle>
+        <circle r="5" fill="#ffb000"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.24;.36;1" calcMode="linear"><mpath href="#w2a"/></animateMotion></circle>
+        <circle r="5" fill="#ffb000"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.24;.36;1" calcMode="linear"><mpath href="#w2b"/></animateMotion></circle>
+        <circle r="5" fill="#ffb000"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.24;.36;1" calcMode="linear"><mpath href="#w2c"/></animateMotion></circle>
+        <circle r="5" fill="#4ade80"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.55;.75;1" calcMode="linear"><mpath href="#ack"/></animateMotion></circle>
+        <text class="sm" x="240" y="150" text-anchor="middle">① “lamp on”</text>
+        <text class="sm" x="620" y="110" text-anchor="middle">② push</text>
+        <text class="sm" x="560" y="322" text-anchor="middle" style="fill:var(--ok)">③ “done ✓”</text>
+      </svg>
+    </div><p class="hint">← swipe to see the whole picture →</p></div>
+
+    <div class="grid4" style="margin-top:18px">
+      <div class="card step"><div class="num">1</div><h3>You tap</h3><p>The app saves your change in <b>Firestore</b> (your home’s memory) and in the room’s <b>mailbox</b> in Realtime Database.</p></div>
+      <div class="card step"><div class="num">2</div><h3>Firebase pushes</h3><p>The room’s ESP8266 keeps one line always open, so Firebase can <b>push</b> the news to it right away. No asking every second.</p></div>
+      <div class="card step"><div class="num">3</div><h3>The board acts</h3><p>The ESP8266 turns pins on/off or dims them smoothly (PWM). RGB strips get their exact color.</p></div>
+      <div class="card step"><div class="num">4</div><h3>It says “done”</h3><p>The board writes back a tiny <b>status</b> (“I got version X, I’m alive”). Your app shows <b>Online ✓</b>.</p></div>
+    </div>
+  </section>
+
+  <!-- 2. ROOMS -->
+  <section id="rooms" class="reveal">
+    <div class="sec-label">Rooms</div>
+    <h2>One room = one little brain</h2>
+    <p class="sub">Every room you create in the app gets its <b>own ESP8266</b> and its <b>own mailbox</b> in Firebase. A board only hears about its own room, so rooms never get mixed up — and if one board is unplugged, the others keep working.</p>
+    <div class="card diagram"><div class="scroll-x">
+      <svg viewBox="0 0 960 300" role="img" aria-label="A house with three rooms; each room has its own board and its own mailbox">
+        <path d="M60 120 L 480 20 L 900 120" fill="none" stroke="var(--line2)" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="80" y="120" width="800" height="160" rx="16" fill="none" stroke="var(--line2)" stroke-width="2"/>
+        <line x1="346" y1="120" x2="346" y2="280" stroke="var(--line2)" stroke-width="2"/><line x1="613" y1="120" x2="613" y2="280" stroke="var(--line2)" stroke-width="2"/>
+        <g font-size="13">
+          <text class="lbl" x="213" y="150" text-anchor="middle">🛋 Living room</text>
+          <text class="lbl" x="480" y="150" text-anchor="middle">🛏 Bedroom</text>
+          <text class="lbl" x="746" y="150" text-anchor="middle">🍳 Kitchen</text>
+        </g>
+        <g>
+          <rect class="box chip-pulse" x="168" y="170" width="90" height="40" rx="10"/><text class="lbl" x="213" y="195" text-anchor="middle" style="font-size:12px">ESP8266 #1</text>
+          <rect class="box chip-pulse" x="435" y="170" width="90" height="40" rx="10" style="animation-delay:.3s"/><text class="lbl" x="480" y="195" text-anchor="middle" style="font-size:12px">ESP8266 #2</text>
+          <rect class="box chip-pulse" x="701" y="170" width="90" height="40" rx="10" style="animation-delay:.6s"/><text class="lbl" x="746" y="195" text-anchor="middle" style="font-size:12px">ESP8266 #3</text>
+        </g>
+        <g>
+          <circle class="glow-bulb" cx="180" cy="245" r="10"/><circle class="glow-bulb" cx="213" cy="245" r="10" style="animation-delay:.2s"/><circle class="glow-bulb" cx="246" cy="245" r="10" style="animation-delay:.4s"/>
+          <circle class="glow-bulb" cx="463" cy="245" r="10" style="animation-delay:.3s"/><circle class="glow-bulb" cx="497" cy="245" r="10" style="animation-delay:.5s"/>
+          <circle class="glow-bulb" cx="730" cy="245" r="10" style="animation-delay:.6s"/><circle class="glow-bulb" cx="763" cy="245" r="10" style="animation-delay:.8s"/>
+        </g>
+        <g class="sm">
+          <text class="sm" x="213" y="113" text-anchor="middle">🔑 key A7f…Qm</text>
+          <text class="sm" x="480" y="113" text-anchor="middle" dy="-22">🔑 key Zk2…8p</text>
+          <text class="sm" x="746" y="113" text-anchor="middle">🔑 key Rt9…Lw</text>
+        </g>
+      </svg>
+    </div><p class="hint">← swipe →</p></div>
+  </section>
+
+  <!-- 3. ROOM KEY -->
+  <section id="key" class="reveal">
+    <div class="sec-label">The Room key</div>
+    <h2>Like a hotel key card — for one room only</h2>
+    <div class="card keybox">
+      <div>
+        <p class="sub" style="margin-bottom:14px">When a room is created, the app makes a long random <b>Room key</b>. You put it in the board’s <code>config.h</code> file. That key is the <b>address</b> of the room’s mailbox <i>and</i> the <b>password</b> to read it.</p>
+        <div class="token" id="demo-token" aria-label="Example room key"></div>
+        <div class="facts">
+          <div class="fact"><span class="dot">✓</span><span><b>24 random characters</b> from 57 letters & digits — about 10<sup>42</sup> combinations. Nobody can guess it.</span></div>
+          <div class="fact"><span class="dot">✓</span><span>The board needs <b>no email or password</b>. Simple and safe to store on a tiny chip.</span></div>
+          <div class="fact"><span class="dot">✓</span><span>A key opens <b>only its own room</b>. It cannot read other rooms or your account.</span></div>
+          <div class="fact"><span class="dot">↻</span><span>Lost a board? Press <b>New key</b> in the app. The old key stops working right away.</span></div>
+        </div>
+      </div>
+      <svg viewBox="0 0 360 300" role="img" aria-label="Key opens one mailbox">
+        <g>
+          <rect x="40" y="40" width="80" height="80" rx="16" class="box"/><rect x="140" y="40" width="80" height="80" rx="16" class="box" style="stroke:var(--a2);stroke-width:2.5"/><rect x="240" y="40" width="80" height="80" rx="16" class="box"/>
+          <text x="80" y="88" text-anchor="middle" style="font-size:26px">📪</text><text x="180" y="88" text-anchor="middle" style="font-size:26px">📬</text><text x="280" y="88" text-anchor="middle" style="font-size:26px">📪</text>
+          <text class="sm" x="80" y="140" text-anchor="middle">Kitchen</text><text class="sm" x="180" y="140" text-anchor="middle" style="fill:var(--a2);font-weight:700">Bedroom</text><text class="sm" x="280" y="140" text-anchor="middle">Office</text>
+        </g>
+        <g style="animation: keyMove 3s ease-in-out infinite; transform-box: fill-box;">
+          <circle cx="180" cy="230" r="22" fill="none" stroke="url(#g1)" stroke-width="8"/>
+          <path d="M180 208 V 160 M180 172 h14 M180 186 h10" stroke="url(#g1)" stroke-width="8" stroke-linecap="round"/>
+        </g>
+        <style>@keyframes keyMove { 50% { transform: translateY(-12px); } }</style>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 4. ONE TAP -->
+  <section id="tap" class="reveal">
+    <div class="sec-label">Step by step</div>
+    <h2>What happens in one tap</h2>
+    <p class="sub">Here is the full trip of the message “turn the bedroom lamp on”. All of it usually takes <b>less than half a second</b>.</p>
+    <div class="card diagram"><div class="scroll-x">
+      <svg viewBox="0 0 960 500" role="img" aria-label="Sequence diagram of one tap">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--text2)"/></marker>
+          <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4ade80"/></marker></defs>
+        <style>
+          .life { stroke: var(--line2); stroke-width: 2; stroke-dasharray: 3 6; }
+          .head { fill: var(--bg2); stroke: var(--line2); stroke-width: 1.5; }
+          .msg { stroke: var(--text2); stroke-width: 2; fill: none; stroke-dasharray: 400; stroke-dashoffset: 400; animation: draw 10s infinite; }
+          .msg.g { stroke: #4ade80; }
+          .mt { opacity: 0; animation: show 10s infinite; font-size: 12.5px; fill: var(--text); font-weight: 600; }
+          .tm { opacity: 0; animation: show 10s infinite; font-size: 11px; fill: var(--text3); }
+          @keyframes draw { 0% { stroke-dashoffset: 400; } 6%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+          @keyframes show { 0% { opacity: 0; } 5%, 92% { opacity: 1; } 100% { opacity: 0; } }
+        </style>
+        <g text-anchor="middle">
+          <rect class="head" x="40" y="20" width="130" height="50" rx="14"/><text class="lbl" x="105" y="50">📱 Your app</text>
+          <rect class="head" x="230" y="20" width="130" height="50" rx="14"/><text class="lbl" x="295" y="50">🗂 Firestore</text>
+          <rect class="head" x="420" y="20" width="150" height="50" rx="14"/><text class="lbl" x="495" y="50">📬 Realtime DB</text>
+          <rect class="head" x="630" y="20" width="130" height="50" rx="14"/><text class="lbl" x="695" y="50">🧠 ESP8266</text>
+          <rect class="head" x="810" y="20" width="110" height="50" rx="14"/><text class="lbl" x="865" y="50">💡 Lamp</text>
+        </g>
+        <line class="life" x1="105" y1="70" x2="105" y2="480"/><line class="life" x1="295" y1="70" x2="295" y2="480"/><line class="life" x1="495" y1="70" x2="495" y2="480"/><line class="life" x1="695" y1="70" x2="695" y2="480"/><line class="life" x1="865" y1="70" x2="865" y2="480"/>
+
+        <path class="msg" d="M105 110 H 290" marker-end="url(#arr)" style="animation-delay:0s"/>
+        <text class="mt" x="200" y="102" text-anchor="middle" style="animation-delay:0s">① save “lamp on”</text>
+
+        <path class="msg" d="M105 160 H 490" marker-end="url(#arr)" style="animation-delay:.6s"/>
+        <text class="mt" x="300" y="152" text-anchor="middle" style="animation-delay:.6s">② write room mailbox (cfg + version)</text>
+
+        <path class="msg" d="M495 210 H 690" marker-end="url(#arr)" style="animation-delay:1.4s"/>
+        <text class="mt" x="595" y="202" text-anchor="middle" style="animation-delay:1.4s">③ push: devices/lamp/on = true</text>
+
+        <path class="msg" d="M695 260 H 860" marker-end="url(#arr)" style="animation-delay:2.2s"/>
+        <text class="mt" x="780" y="252" text-anchor="middle" style="animation-delay:2.2s">④ soft fade-in (PWM)</text>
+
+        <path class="msg g" d="M695 320 H 500" marker-end="url(#arrg)" style="animation-delay:3s"/>
+        <text class="mt" x="597" y="312" text-anchor="middle" style="animation-delay:3s;fill:#4ade80">⑤ status: ack = version ✓</text>
+
+        <path class="msg g" d="M495 370 H 110" marker-end="url(#arrg)" style="animation-delay:3.8s"/>
+        <text class="mt" x="300" y="362" text-anchor="middle" style="animation-delay:3.8s;fill:#4ade80">⑥ “status changed”</text>
+
+        <path class="msg g" d="M105 410 c 60 0, 60 40, 0 40" marker-end="url(#arrg)" style="animation-delay:4.6s"/>
+        <text class="mt" x="180" y="436" style="animation-delay:4.6s;fill:#4ade80">⑦ badge shows “Online”</text>
+
+        <text class="tm" x="20" y="114" style="animation-delay:0s">0 ms</text>
+        <text class="tm" x="20" y="214" style="animation-delay:1.4s">~150 ms</text>
+        <text class="tm" x="20" y="264" style="animation-delay:2.2s">~200 ms</text>
+        <text class="tm" x="20" y="374" style="animation-delay:3.8s">~500 ms</text>
+      </svg>
+    </div><p class="hint">← swipe →</p></div>
+    <div class="grid3" style="margin-top:18px">
+      <div class="card step"><span class="emoji">🗂</span><h3>Why Firestore?</h3><p>It is the <b>memory</b> of your home: rooms, devices, names, colors. Every phone and PC you sign in with shows the same thing.</p></div>
+      <div class="card step"><span class="emoji">📬</span><h3>Why Realtime DB?</h3><p>It is the <b>fast mailbox</b> for boards. It can push changes over one tiny, always-open line — perfect for a small chip.</p></div>
+      <div class="card step"><span class="emoji">🔢</span><h3>What is “version”?</h3><p>Each write carries a number (<code>rev</code>). The board sends the same number back, so the app knows <b>exactly</b> that this change arrived.</p></div>
+    </div>
+  </section>
+
+  <!-- 5. DATA -->
+  <section id="data" class="reveal">
+    <div class="sec-label">What is stored where</div>
+    <h2>The data, in small boxes</h2>
+    <p class="sub">Short names keep the mailbox tiny, so the ESP8266 reads it fast with little memory.</p>
+    <div class="grid2">
+      <div class="card"><h3>🗂 Firestore — your home</h3>
+<pre><span class="c">users/{yourId}</span>
+  homeName: <span class="s">"Dar Lina"</span>
+  <span class="k">rooms/{roomId}</span>
+    name: <span class="s">"Bedroom"</span>, icon: <span class="s">"bed"</span>
+    token: <span class="s">"A7fK…Qm"</span>   <span class="c">← the Room key</span>
+  <span class="k">devices/{deviceId}</span>
+    name: <span class="s">"Bed lamp"</span>, type: <span class="s">"lamp"</span>
+    roomId, pin: <span class="s">"D5"</span>
+    on: <span class="n">true</span>, brightness: <span class="n">70</span>
+    color: <span class="s">"#ffb340"</span></pre></div>
+      <div class="card"><h3>📬 Realtime DB — room mailbox</h3>
+<pre><span class="c">lighrus/nodes/{RoomKey}</span>
+  owner: <span class="s">"yourId"</span>
+  <span class="k">cfg</span>   <span class="c">← app writes, board reads</span>
+    room: <span class="s">"Bedroom"</span>, rev: <span class="n">1718…</span>
+    devices/{deviceId}
+      n: <span class="s">"Bed lamp"</span>  t: <span class="s">"lamp"</span>  p: <span class="s">"D5"</span>
+      on: <span class="n">true</span>  b: <span class="n">70</span>  c: <span class="s">"#ffb340"</span>
+  <span class="k">status</span> <span class="c">← board writes, app reads</span>
+    online, seen, ack, ip, rssi, fw, heap, up</pre></div>
+    </div>
+    <div class="card" style="margin-top:16px"><div class="table-wrap"><table>
+      <tr><th>Short name</th><th>Means</th><th>Example</th></tr>
+      <tr><td><code>n</code></td><td>Device name (for the serial log)</td><td>Bed lamp</td></tr>
+      <tr><td><code>t</code></td><td>Type: led, lamp, strip, rgb, relay, plug, fan</td><td>lamp</td></tr>
+      <tr><td><code>p</code></td><td>Pin(s) on the board</td><td>D5 · D1! · D5,D6,D7</td></tr>
+      <tr><td><code>on</code> / <code>b</code> / <code>c</code></td><td>On or off · brightness 0–100 · color</td><td>true · 70 · #ffb340</td></tr>
+      <tr><td><code>rev</code> → <code>ack</code></td><td>Version sent by the app → version confirmed by the board</td><td>1718000000000</td></tr>
+      <tr><td><code>seen</code></td><td>Last “I’m alive” time (set by Firebase’s own clock)</td><td>server timestamp</td></tr>
+    </table></div></div>
+  </section>
+
+  <!-- 6. STATUS -->
+  <section id="status" class="reveal">
+    <div class="sec-label">Is my board OK?</div>
+    <h2>Heartbeats & badges</h2>
+    <p class="sub">Every <b>30 seconds</b> each board sends a heartbeat. The app looks at the time of the last one and shows a badge on each room.</p>
+    <div class="grid2">
+      <div class="badges">
+        <div class="badge-row"><span class="badge b-on"><i></i>Online</span><span>Heartbeat in the last 75 s and the latest change is confirmed.</span></div>
+        <div class="badge-row"><span class="badge b-sync"><i></i>Syncing…</span><span>You just changed something; waiting for the board’s “done”.</span></div>
+        <div class="badge-row"><span class="badge b-off"><i></i>Offline · 3 min</span><span>No heartbeat for over 75 s — power, Wi-Fi or internet problem.</span></div>
+        <div class="badge-row"><span class="badge"><i></i>Not paired</span><span>No board has ever used this room’s key yet.</span></div>
+      </div>
+      <div class="card diagram">
+        <svg viewBox="0 0 440 210" role="img" aria-label="Heartbeat timeline">
+          <style>.hb { stroke: var(--ok); stroke-width: 2.5; fill: none; stroke-dasharray: 900; stroke-dashoffset: 900; animation: hbDraw 6s linear infinite; } @keyframes hbDraw { to { stroke-dashoffset: 0; } }</style>
+          <line x1="20" y1="120" x2="420" y2="120" stroke="var(--line2)" stroke-width="2"/>
+          <path class="hb" d="M20 120 H 90 l 8 -40 l 10 70 l 8 -30 H 210 l 8 -40 l 10 70 l 8 -30 H 330 l 8 -40 l 10 70 l 8 -30 H 420"/>
+          <text class="sm" x="98" y="175" text-anchor="middle">0 s</text><text class="sm" x="218" y="175" text-anchor="middle">30 s</text><text class="sm" x="338" y="175" text-anchor="middle">60 s</text>
+          <text class="lbl" x="20" y="36">💓 board heartbeat</text>
+          <text class="sm" x="20" y="200">The on-board blue LED also helps: fast blink = Wi-Fi, slow = Firebase, tiny blip = all good.</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. PINS -->
+  <section id="pins" class="reveal">
+    <div class="sec-label">Wiring</div>
+    <h2>Pin language</h2>
+    <p class="sub">In the app, each device has a <b>Pin</b> field. Write it like this — the board understands all of these:</p>
+    <div class="card"><div class="table-wrap"><table>
+      <tr><th>You write</th><th>Meaning</th><th>Good for</th></tr>
+      <tr><td><code>D5</code></td><td>One pin, NodeMCU name (D5 = GPIO14)</td><td>LED, lamp dimmer, fan</td></tr>
+      <tr><td><code>D1!</code></td><td><b>!</b> = active-low: the pin goes LOW to switch ON</td><td>Most relay boards</td></tr>
+      <tr><td><code>D5,D6,D7</code></td><td>Three pins = <b>R, G, B</b> channels</td><td>RGB strip / RGB light (via MOSFETs)</td></tr>
+      <tr><td><code>14</code></td><td>Plain GPIO number</td><td>Any board</td></tr>
+    </table></div>
+    <div class="grid2" style="margin-top:18px">
+      <pre><span class="c">NodeMCU / Wemos D1 mini</span>
+D0 = <span class="n">16</span>   D1 = <span class="n">5</span>    D2 = <span class="n">4</span>
+D3 = <span class="n">0</span>    D4 = <span class="n">2</span>    D5 = <span class="n">14</span>
+D6 = <span class="n">12</span>   D7 = <span class="n">13</span>   D8 = <span class="n">15</span>
+<span class="c">Best choices: D1 D2 D5 D6 D7</span>
+<span class="c">Careful: D3 D4 D8 affect boot,
+D4 is the blue status LED, avoid RX/TX</span></pre>
+      <pre><span class="k">led, relay, plug</span>  → on / off
+<span class="k">lamp</span>              → smooth dimming (PWM)
+<span class="k">fan</span>               → speed (PWM, linear)
+<span class="k">strip, rgb</span>        → 3 pins: full color
+                    1 pin : dimmer only
+<span class="c">Every change fades in ~0.3 s.
+Removed devices are switched off.</span></pre>
+    </div>
+    <p class="sub" style="margin:16px 0 0;font-size:13.5px">⚡ The ESP8266 pins give only 3.3 V and a few mA. Use a <b>relay module</b> for mains lamps and <b>logic-level MOSFETs</b> (e.g. IRLZ44N) for 12 V LED strips. Mains wiring should be done by a qualified person.</p>
+    </div>
+  </section>
+
+  <!-- 8. SETUP -->
+  <section id="setup" class="reveal">
+    <div class="sec-label">Setup</div>
+    <h2>Bring a room to life in 6 steps</h2>
+    <div class="grid3">
+      <div class="card step"><div class="num">1</div><h3>Create the room</h3><p>In the app (sign-up wizard or <b>Rooms → Add</b>). A Room key is made automatically.</p></div>
+      <div class="card step"><div class="num">2</div><h3>Add devices & pins</h3><p>Lamp on <code>D5</code>, relay on <code>D1!</code>, RGB on <code>D6,D7,D8</code>… The <b>Hardware</b> tab warns about mistakes.</p></div>
+      <div class="card step"><div class="num">3</div><h3>Get config.h</h3><p><b>Settings → Hardware → Get config.h</b>. Type your Wi-Fi name & password, download.</p></div>
+      <div class="card step"><div class="num">4</div><h3>Open the firmware</h3><p>Open <code>firmware/Lighrus_Node</code> in Arduino IDE, replace <code>config.h</code>, install <b>ArduinoJson 7</b> and the <b>ESP8266</b> board package.</p></div>
+      <div class="card step"><div class="num">5</div><h3>Upload</h3><p>Board: <b>NodeMCU 1.0</b> or <b>LOLIN(Wemos) D1 mini</b>. Click Upload. Open Serial Monitor at 115200 to watch it talk.</p></div>
+      <div class="card step"><div class="num">6</div><h3>See it online</h3><p>Within seconds the room badge turns <span style="color:var(--ok);font-weight:700">Online</span>. Tap a light — it obeys. 🎉 Repeat for each room.</p></div>
+    </div>
+  </section>
+
+  <!-- 9. SECURITY -->
+  <section id="security" class="reveal">
+    <div class="sec-label">Security</div>
+    <h2>Who can do what</h2>
+    <div class="grid2">
+      <div class="card shield"><span class="ic">🔐</span><div><h3>Your account</h3><p>Only you (signed in) can read or change your home in Firestore, and only you can create or delete your room mailboxes. Publish <code>firestore.rules</code> and <code>database.rules.json</code> from the project.</p></div></div>
+      <div class="card shield"><span class="ic">🔑</span><div><h3>Each board</h3><p>Knows just one Room key. It can <b>read its room</b> and <b>write its status</b>. It cannot list other rooms, see your email, or change your lights’ settings.</p></div></div>
+      <div class="card shield"><span class="ic">🙈</span><div><h3>Your Wi-Fi password</h3><p>Never sent anywhere. It is typed into the config.h generator in <b>your browser</b> and goes only into the file you download.</p></div></div>
+      <div class="card shield warn"><span class="ic">⚠️</span><div><h3>Good to know</h3><p>The board uses HTTPS but, to stay simple, does <b>not check the server certificate</b>. On a hostile network someone could in theory listen in. Keep boards on your home Wi-Fi, and press <b>New key</b> if a board is lost.</p></div></div>
+    </div>
+  </section>
+
+  <!-- 10. FAQ -->
+  <section id="faq" class="reveal">
+    <div class="sec-label">Questions</div>
+    <h2>Quick answers</h2>
+    <details><summary>What if the internet goes down?</summary><p>The board keeps its lights as they were. When the internet comes back it reconnects by itself (waiting a little longer each try) and Firebase sends it the full room state, so it catches up automatically.</p></details>
+    <details><summary>What after a power cut?</summary><p>The board restarts, joins Wi-Fi, opens its line to Firebase and receives the current state — lights return to what the app shows.</p></details>
+    <details><summary>Can two phones control the same home?</summary><p>Yes. Sign in with the same account on both. Firestore keeps them in sync live, and both write to the same room mailboxes.</p></details>
+    <details><summary>How fast is it?</summary><p>Usually 100–400 ms from tap to light, depending on your Wi-Fi and internet. Brightness sliders are grouped into a few updates per second so the board isn’t flooded.</p></details>
+    <details><summary>Does the weather banner talk to the boards?</summary><p>No. The Tunis weather (°C) comes straight from the free Open-Meteo service into your browser. Its “Match the weather” button simply applies a mood — which then travels to the boards like any other change.</p></details>
+    <details><summary>Does it cost money?</summary><p>For a home, Firebase’s free Spark plan is plenty: each board keeps one connection (the free plan allows 100 at once) and sends a tiny heartbeat every 30 seconds.</p></details>
+    <details><summary>I renamed or deleted a room. What happens?</summary><p>Renaming updates the mailbox instantly. Deleting a room deletes its mailbox too; its board will report “refused” in the serial log until you give it a new config.h.</p></details>
+  </section>
+</main>
+
+<footer>Lighrus · made with light ✦ — this report is a single offline-friendly HTML file.</footer>
+
+<script>
+  (function () {
+    var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', t = '', el = document.getElementById('demo-token');
+    var r = new Uint32Array(24); (window.crypto || window.msCrypto).getRandomValues(r);
+    for (var i = 0; i < 24; i++) t += '<span style="--i:' + i + '">' + abc[r[i] % abc.length] + '</span>';
+    el.innerHTML = t;
+    var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.08 }) : null;
+    document.querySelectorAll('.reveal').forEach(function (s) { if (io) io.observe(s); else s.classList.add('in'); });
+  })();
+</script>
+</body>
+</html>

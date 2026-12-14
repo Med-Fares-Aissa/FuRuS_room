@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Lighrus — a calm, beautiful way to light up your home. Lamps, LED strips, RGB and relays in every room." />
+  <meta name="theme-color" content="#0d0b12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Lighrus · Smart Home</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f5b971'/%3E%3Cstop offset='.5' stop-color='%23e879a6'/%3E%3Cstop offset='1' stop-color='%238b7cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='20' fill='url(%23g)'/%3E%3Cpath d='M32 14a13 13 0 0 0-7 24c1 1 2 2 2 4h10c0-2 1-3 2-4a13 13 0 0 0-7-24zM27 46h10M29 51h6' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    (function () {
+      // One-time migration from the old "lumo_" storage keys
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('lumo_') === 0) {
+            var nk = 'lighrus_' + k.slice(5);
+            if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k));
+            localStorage.removeItem(k);
+          }
+        }
+      } catch (e) {}
+      var t = localStorage.getItem('lighrus_theme') || 'system';
+      var dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+</head>
+<body>
+  <div class="ambient" id="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- Splash -->
+  <div id="splash" class="splash">
+    <div class="logo-mark big"></div>
+    <div class="splash-word">Lighrus</div>
+  </div>
+
+  <!-- AUTH -->
+  <section id="view-auth" class="view auth-view" hidden>
+    <div class="auth-hero">
+      <div class="brand"><div class="logo-mark"></div><span>Lighrus</span></div>
+      <h1 class="display">Light up every room,<br /><em>beautifully.</em></h1>
+      <p class="lead">Lamps, LED strips, RGB moods and relays — gathered in one calm space that feels like home.</p>
+      <div class="auth-scene" id="auth-scene"></div>
+      <ul class="feature-row">
+        <li><i data-ic="sparkles"></i>Scenes in one tap</li>
+        <li><i data-ic="palette"></i>Millions of colors</li>
+        <li><i data-ic="wifi"></i>Real-time sync</li>
+      </ul>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card glass">
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" data-tab="signin" role="tab">Sign in</button>
+          <button class="auth-tab" data-tab="signup" role="tab">Create account</button>
+          <span class="auth-tab-ind"></span>
+        </div>
+
+        <form id="form-signin" class="auth-form" novalidate>
+          <div>
+            <h2 class="display">Welcome back</h2>
+            <p class="muted">Your home missed you.</p>
+          </div>
+          <label class="field"><span>Email</span>
+            <div class="input-ic"><i data-ic="mail"></i><input type="email" name="email" autocomplete="email" placeholder="you@example.com" required /></div>
+          </label>
+          <label class="field"><span>Password</span>
+            <div class="input-ic"><i data-ic="lock"></i><input type="password" name="password" autocomplete="current-password" placeholder="••••••••" required />
+              <button type="button" class="pw-toggle" aria-label="Show password" data-ic="eye"></button></div>
+          </label>
+          <div class="row-between"><span></span><button type="button" class="link" id="btn-forgot">Forgot password?</button></div>
+          <div class="form-error" role="alert"></div>
+          <button class="btn btn-primary btn-block btn-lg" type="submit"><span>Sign in</span></button>
+        </form>
+
+        <form id="form-signup" class="auth-form" novalidate hidden>
+          <div>
+            <h2 class="display">Create your home</h2>
+            <p class="muted">It takes less than a minute.</p>
+          </div>
+          <label class="field"><span>Your name</span>
+            <div class="input-ic"><i data-ic="user"></i><input type="text" name="name" autocomplete="name" placeholder="Alex" required /></div>
+          </label>
+          <label class="field"><span>Email</span>
+            <div class="input-ic"><i data-ic="mail"></i><input type="email" name="email" autocomplete="email" placeholder="you@example.com" required /></div>
+          </label>
+          <label class="field"><span>Password</span>
+            <div class="input-ic"><i data-ic="lock"></i><input type="password" name="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required />
+              <button type="button" class="pw-toggle" aria-label="Show password" data-ic="eye"></button></div>
+            <div class="pw-meter"><span></span></div>
+          </label>
+          <div class="form-error" role="alert"></div>
+          <button class="btn btn-primary btn-block btn-lg" type="submit"><span>Create account</span></button>
+        </form>
+
+        <div id="demo-banner" class="demo-banner" hidden>
+          <b>Demo mode</b> — data is saved in this browser only.
+        </div>
+      </div>
+    </div>
+    <button class="theme-fab" data-action="cycle-theme" aria-label="Toggle theme"></button>
+  </section>
+
+  <!-- ONBOARDING WIZARD -->
+  <section id="view-wizard" class="view wizard-view" hidden>
+    <header class="wizard-head">
+      <div class="brand"><div class="logo-mark"></div><span>Lighrus</span></div>
+      <div class="stepper" id="stepper"></div>
+      <button class="btn btn-ghost btn-sm" id="wizard-cancel" hidden>Cancel</button>
+    </header>
+    <main class="wizard-body" id="wizard-body"></main>
+    <footer class="wizard-foot">
+      <button class="btn btn-ghost" id="wiz-back"></button>
+      <div class="wiz-hint muted" id="wiz-hint"></div>
+      <button class="btn btn-primary" id="wiz-next"></button>
+    </footer>
+  </section>
+
+  <!-- MAIN APP -->
+  <section id="view-app" class="view app-view" hidden>
+    <header class="topnav">
+      <div class="brand"><div class="logo-mark"></div><span>Lighrus</span></div>
+      <nav class="nav-pill glass" id="nav-top"><span class="nav-ind"></span></nav>
+      <div class="top-actions">
+        <span class="sync-pill" id="sync-pill"><i></i><span>Live</span></span>
+        <button class="icon-btn" data-action="cycle-theme" aria-label="Toggle theme"></button>
+        <button class="avatar-btn" id="avatar-btn" data-action="open-account" aria-label="Account"></button>
+      </div>
+    </header>
+
+    <div class="page-head" id="page-head">
+      <div class="eyebrow" id="top-eyebrow"></div>
+      <h1 class="display" id="top-title"></h1>
+    </div>
+    <main id="page" class="page"></main>
+
+    <nav class="bottom-nav glass" id="nav-bottom"><span class="nav-ind"></span></nav>
+  </section>
+
+  <div id="wash" class="wash" aria-hidden="true"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <!-- Firebase (compat SDK works from file:// and any static host) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
